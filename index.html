@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smile!</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.6.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+</head>
+<body>
+  <div class="phone-container">
+    <div class="date-display" id="dateDisplay"></div> 
+    <img src="./asset/phone.svg" class="phone">
+    <video autoplay playsinline class="webcam"></video>
+    <div class="emoji-display"></div>
+    <div class="chat-container" id="chatContainer"></div>
+  </div>
+
+  <script>
+    const URL = "https://teachablemachine.withgoogle.com/models/nNdqRJFkO/";
+    let model, maxPredictions, lastLabel = "";
+    let lastBubble = null; 
+
+    const video = document.querySelector('.webcam');
+    const chatContainer = document.getElementById('chatContainer');
+
+    async function init() {
+      const modelURL = URL + "model.json";
+      const metadataURL = URL + "metadata.json";
+
+      model = await tmImage.load(modelURL, metadataURL);
+      maxPredictions = model.getTotalClasses();
+
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = stream;
+
+      video.addEventListener("loadeddata", predictLoop);
+    }
+
+    function addEmojiToChat(emoji) {
+      
+      if (lastBubble) {
+        lastBubble.style.fontSize = "50px"; 
+      }
+
+      const bubbleWrapper = document.createElement('div');
+      bubbleWrapper.className = 'chat-bubble-wrapper';
+
+      const bubble = document.createElement('div');
+      bubble.className = 'chat-bubble';
+      bubble.textContent = emoji;
+      bubble.style.fontSize = "75px"; 
+
+      bubbleWrapper.appendChild(bubble);
+      chatContainer.appendChild(bubbleWrapper);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      lastBubble = bubble; 
+    }
+
+    async function predictLoop() {
+      const prediction = await model.predict(video);
+      let highestProb = 0;
+      let label = "";
+
+      prediction.forEach(p => {
+        if (p.probability > highestProb) {
+          highestProb = p.probability;
+          label = p.className;
+        }
+      });
+
+      if (highestProb > 0.8 && label !== lastLabel) {
+        let emoji = "";
+        switch (label) {
+          case "happy": emoji = "😊"; break;
+          case "sad": emoji = "😭"; break;
+          case "angry": emoji = "😡"; break;
+          case "surprised": emoji = "😱"; break;
+          case "devil": emoji = "😈"; break;
+          case "wonder": emoji = "🤔"; break;
+          case "love": emoji = "😍"; break;
+          case "zzz": emoji = "😴"; break;
+          case "nyah": emoji = "😜"; break;
+          case "what": emoji = "🫣"; break;
+        }
+        if (emoji) {
+          addEmojiToChat(emoji);
+          lastLabel = label;
+        }
+      }
+
+      requestAnimationFrame(predictLoop);
+    }
+
+    init();
+  </script>
+</body>
+</html>
